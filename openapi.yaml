@@ -1,0 +1,298 @@
+openapi: 3.0.3
+
+info:
+  title: URL Shortener API
+  version: 1.0.0
+  description: Service for creating and managing short URLs.
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+
+security: []
+
+tags:
+  - name: Health
+    description: Server and database status
+  - name: Links
+    description: Short link management
+  - name: Redirect
+    description: Redirect to original URL
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Check server and database
+      operationId: checkHealth
+      responses:
+        '200':
+          description: Server and database are available
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: ok
+                database: connected
+        '503':
+          description: Database is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: error
+                database: disconnected
+
+  /api/links:
+    post:
+      tags: [Links]
+      summary: Create a short link
+      operationId: createLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLink'
+      responses:
+        '201':
+          description: Link successfully created
+          headers:
+            Location:
+              description: Address of the created API resource
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+    get:
+      tags: [Links]
+      summary: Get all links
+      operationId: getLinks
+      responses:
+        '200':
+          description: List of links
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Link'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /api/links/{code}:
+    parameters:
+      - $ref: '#/components/parameters/Code'
+
+    get:
+      tags: [Links]
+      summary: Get link information
+      operationId: getLink
+      responses:
+        '200':
+          description: Link information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+    patch:
+      tags: [Links]
+      summary: Update original URL
+      operationId: updateLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLink'
+      responses:
+        '200':
+          description: Link successfully updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+    delete:
+      tags: [Links]
+      summary: Delete a short link
+      operationId: deleteLink
+      responses:
+        '204':
+          description: Link successfully deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /r/{code}:
+    get:
+      tags: [Redirect]
+      summary: Redirect to original URL
+      operationId: redirectLink
+      parameters:
+        - $ref: '#/components/parameters/Code'
+      responses:
+        '302':
+          description: Redirect to original URL and increment clicks
+          headers:
+            Location:
+              description: Original URL
+              schema:
+                type: string
+                format: uri
+            Cache-Control:
+              description: Prevent caching of redirects
+              schema:
+                type: string
+                example: no-store
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+components:
+  parameters:
+    Code:
+      name: code
+      in: path
+      required: true
+      description: Unique short link code
+      schema:
+        type: string
+      example: google
+
+  schemas:
+    Health:
+      type: object
+      required: [status, database]
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        database:
+          type: string
+          enum: [connected, disconnected]
+
+    CreateLink:
+      type: object
+      additionalProperties: false
+      required: [originalUrl]
+      properties:
+        originalUrl:
+          type: string
+          format: uri
+          pattern: '^https?://'
+          example: https://www.google.com
+        alias:
+          type: string
+          minLength: 3
+          maxLength: 32
+          pattern: '^[a-zA-Z0-9_-]+$'
+          example: google
+
+    UpdateLink:
+      type: object
+      additionalProperties: false
+      required: [originalUrl]
+      properties:
+        originalUrl:
+          type: string
+          format: uri
+          pattern: '^https?://'
+          example: https://www.wikipedia.org
+
+    Link:
+      type: object
+      required:
+        - code
+        - originalUrl
+        - shortUrl
+        - createdAt
+        - clicks
+      properties:
+        code:
+          type: string
+          example: google
+        originalUrl:
+          type: string
+          format: uri
+          example: https://www.google.com
+        shortUrl:
+          type: string
+          format: uri
+          example: http://localhost:8080/r/google
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-04T10:00:00Z'
+        clicks:
+          type: integer
+          minimum: 0
+          example: 0
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Invalid request data
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Invalid request data
+
+    NotFound:
+      description: Short link not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Link not found
+
+    Conflict:
+      description: Alias already exists
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Alias already exists
+
+    Unavailable:
+      description: Database is unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Database unavailable
