@@ -1,0 +1,158 @@
+# GET health - 200
+curl -X 'GET' \
+  'http://localhost:8080/health' \
+  -H 'accept: application/json'
+
+# POST link - 201
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{"originalUrl":"https://www.google.com","alias":"google"}'
+
+# GET all links - 200
+curl -X 'GET' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: application/json'
+
+# GET link - 200
+curl -X 'GET' \
+  'http://localhost:8080/api/links/google' \
+  -H 'accept: application/json'
+
+# PATCH link - 200
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/google' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{"originalUrl":"https://www.wikipedia.org"}'
+
+# DELETE link - 204
+curl -X 'DELETE' \
+  'http://localhost:8080/api/links/google' \
+  -H 'accept: */*'
+
+# GET link - 404
+curl -X 'GET' \
+  'http://localhost:8080/api/links/google' \
+  -H 'accept: application/json'
+
+# POST invalid URL - 400
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{"originalUrl":"hello","alias":"google"}'
+
+# POST recreate link - 201
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{"originalUrl":"https://www.google.com","alias":"google"}'
+
+# POST duplicate alias - 409
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{"originalUrl":"https://www.google.com","alias":"google"}'
+
+# GET redirect - 302
+curl -X 'GET' \
+  'http://localhost:8080/r/google' \
+  -H 'accept: */*'
+
+# Check redirect headers
+curl -i http://localhost:8080/r/google
+
+# GET link clicks - 200
+curl -X 'GET' \
+  'http://localhost:8080/api/links/google' \
+  -H 'accept: application/json'
+
+# PATCH invalid URL - 400
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/google' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{"originalUrl":"hello"}'
+
+# PATCH nonexistent link - 404
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/notfound' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{"originalUrl":"https://www.wikipedia.org"}'
+
+# DELETE nonexistent link - 404
+curl -X 'DELETE' \
+  'http://localhost:8080/api/links/notfound' \
+  -H 'accept: */*'
+
+# GET nonexistent redirect - 404
+curl -X 'GET' \
+  'http://localhost:8080/r/notfound' \
+  -H 'accept: */*'
+
+# Stop database before testing 503
+docker compose stop db
+
+# GET health - 503
+curl -X 'GET' \
+  'http://localhost:8080/health' \
+  -H 'accept: application/json'
+
+# POST link - 503
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{"originalUrl":"https://www.wikipedia.org","alias":"wiki"}'
+
+# GET all links - 503
+curl -X 'GET' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: application/json'
+
+# GET one link - 503
+curl -X 'GET' \
+  'http://localhost:8080/api/links/google' \
+  -H 'accept: application/json'
+
+# PATCH link - 503
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/google' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{"originalUrl":"https://www.wikipedia.org"}'
+
+# DELETE link - 503
+curl -X 'DELETE' \
+  'http://localhost:8080/api/links/google' \
+  -H 'accept: */*'
+
+# GET redirect - 503
+curl -X 'GET' \
+  'http://localhost:8080/r/google' \
+  -H 'accept: */*'
+
+# Restore database
+docker compose start db
+
+# Create second link - 201
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: application/json' \
+  -H 'Content-Type: application/json' \
+  -d '{"originalUrl":"https://www.wikipedia.org","alias":"wiki"}'
+
+# Check data before restart
+curl http://localhost:8080/api/links
+
+# Restart containers
+docker compose down
+docker compose up -d
+
+# Check data after restart
+curl http://localhost:8080/api/links
